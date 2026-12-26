@@ -91,6 +91,7 @@ function save() { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 250); }
 
 // ---------- client collegati (Server-Sent Events) ----------
 const clients = new Set(); // { res, pid|null }
+let lastHuman = 0; // ultima azione fatta da una persona
 function connectedIds() {
   const s = new Set();
   for (const c of clients) if (c.pid) s.add(c.pid);
@@ -213,6 +214,7 @@ async function handleApi(req, res, url) {
     return json(res, 200, { title: TITLE, port: PORT, addresses: lanAddresses(), persist: remoteOn ? (lastSaveOk && lastSaveOk.cloud === false ? 'cloud-error' : 'cloud') : 'file' });
   }
   if (req.method !== 'POST') return json(res, 405, { ok: false, error: 'Metodo non valido' });
+  lastHuman = Date.now();
   let body;
   try { body = await readBody(req); } catch (e) { return json(res, 400, { ok: false, error: 'Richiesta non valida' }); }
 
@@ -346,7 +348,8 @@ process.on('uncaughtException', (e) => console.error('Errore imprevisto:', e));
 process.on('unhandledRejection', (e) => console.error('Promessa rifiutata:', e));
 
 // su Render gratis il servizio si addormenta dopo 15 minuti senza visite: durante la partita lo teniamo sveglio
+// solo se qualcuno e' collegato e ha giocato negli ultimi 30 minuti: altrimenti il servizio si spegne e non consuma ore
 const SELF = process.env.RENDER_EXTERNAL_URL;
-if (SELF) setInterval(() => { if (game.status === 'playing') fetch(SELF + '/api/info').catch(() => {}); }, 8 * 60 * 1000);
+if (SELF) setInterval(() => { if (game.status !== 'ended' && clients.size > 0 && Date.now() - lastHuman < 30 * 60 * 1000) fetch(SELF + '/api/info').catch(() => {}); }, 8 * 60 * 1000);
 
 main();
