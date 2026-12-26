@@ -176,7 +176,7 @@ function doBroadcast() {
   for (const c of clients) push(c, connected);
   save();
 }
-setInterval(() => { for (const c of clients) { try { c.res.write(': ping\n\n'); } catch (e) { /* */ } } }, 15000);
+setInterval(() => { for (const c of clients) { try { c.res.write('event: ping\ndata: 1\n\n'); } catch (e) { /* */ } } }, 8000);
 
 // ---------- rete locale ----------
 function lanAddresses() {

@@ -1,7 +1,8 @@
 'use strict';
+const _req = (a, b) => { try { return require(a); } catch (e) { return require(b); } };
 // Test mirati sulle regole principali, con dadi decisi a mano.  Uso: node test/rules.js
 const assert = require('assert');
-const { Game } = require('../game');
+const { Game } = _req('../game','./game');
 
 let queue = [];
 const rng = () => (queue.length ? queue.shift() : 0.5);
@@ -255,7 +256,7 @@ t('carta "esci di prigione" torna nel mazzo dopo l\'uso', () => {
   g.phase = 'roll'; p.inJail = true;
   g.act(p.id, { type: 'useJailCard' });
   assert.strictEqual(p.jailCards.length, 0);
-  assert.strictEqual(g.decks.sorpresa.length, require('../public/shared/data.js').CARDS.sorpresa.length);
+  assert.strictEqual(g.decks.sorpresa.length, _req('../public/shared/data.js','./data.js').CARDS.sorpresa.length);
   assert.ok(!p.inJail);
 });
 
@@ -413,7 +414,7 @@ t('carte nuove: furto da carta, scambio posto', () => {
   const g = newUltra(3);
   const [a, b, c] = g.players;
   // trova indice della carta heist
-  const { CARDS } = require('../public/shared/data.js');
+  const { CARDS } = _req('../public/shared/data.js','./data.js');
   const id = CARDS.fortuna.findIndex((c2) => c2.fx === 'heist');
   g.decks.fortuna = [id, ...g.decks.fortuna.filter((x) => x !== id)];
   g.rng = () => 0; // sceglie la prima vittima
@@ -522,7 +523,7 @@ t('casinò, ruota, relax, bonus, mercato: nessuna si blocca', () => {
 });
 
 t('tutte le carte (fortuna, sorpresa, imprevisto) si pescano senza errori', () => {
-  const { CARDS } = require('../public/shared/data.js');
+  const { CARDS } = _req('../public/shared/data.js','./data.js');
   for (const deck of ['fortuna', 'sorpresa', 'imprevisto']) {
     CARDS[deck].forEach((c, k) => {
       const g = new60(3);
@@ -587,6 +588,12 @@ t('traguardo: la partita finisce quando soldi + proprietà arrivano alla soglia'
   p.cash = 3100;
   g.phase = 'action';
   g.act(p.id, { type: 'endTurn' });
+  // ultimo giro: non finisce subito, le altre 2 hanno ancora un turno
+  assert.strictEqual(g.status, 'playing');
+  assert.strictEqual(g.lastLap, 2);
+  g.phase = 'action'; g.act(g.cur.id, { type: 'endTurn' });
+  assert.strictEqual(g.status, 'playing');
+  g.phase = 'action'; g.act(g.cur.id, { type: 'endTurn' });
   assert.strictEqual(g.status, 'ended');
   assert.strictEqual(g.winner, p.id);
   const h = new60(3); h.settings.winWorth = 0; h.cur.cash = 99999; h.phase = 'action';
@@ -663,7 +670,7 @@ t('sfide: fatta +€100, rifiutata -€50, spente = €40', () => {
   const mk = (on) => {
     const g = new4({ dares: on });
     const deck = 'fortuna';
-    const i = require('../public/shared/data.js').CARDS[deck].findIndex((c) => c.fx === 'dare');
+    const i = _req('../public/shared/data.js','./data.js').CARDS[deck].findIndex((c) => c.fx === 'dare');
     g.decks[deck] = [i, ...g.decks[deck].filter((x) => x !== i)];
     return g;
   };
@@ -698,7 +705,7 @@ t('eventi cattivi: terremoto, controllo fiscale, sciopero banca, mercato nero', 
   const sts = Object.keys(g.props).map(Number).filter((i) => g.BOARD[i].type === 'street');
   p.cash = 1000;
   g.props[sts[0]].owner = p.id; g.props[sts[0]].houses = 2;
-  const E = require('../public/shared/data.js').EVENTS;
+  const E = _req('../public/shared/data.js','./data.js').EVENTS;
   const force = (key) => { const keep = g.rng; g.rng = () => 0; g.event = null; g.round = 1; const k = Object.keys(E); g.rng = keep; g.event = { key, ...E[key] }; };
   // simulazione diretta della parte "effetto" passando da newRound con rng pilotato
   const run = (key) => { const idx = Object.keys(E).concat(['taxman','bankStrike','blackMarket']).indexOf(key); g.event = null; g.rng = () => (idx + 0.5) / (Object.keys(E).length); g.newRound(); };

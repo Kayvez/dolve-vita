@@ -254,12 +254,12 @@
     if (!d || !d.d1) { el.innerHTML = ''; return; }
     if (!animate) { el.innerHTML = diceMarkup(d); sum.textContent = sumText(d); return; }
     sfx('dice');
-    moveAfter = Date.now() + 2300;
+    moveAfter = Date.now() + 950;
     let n = 0;
     el.innerHTML = diceMarkup(d, 'roll', true);
     diceTimer = setInterval(() => {
       n++;
-      if (n >= 11) {
+      if (n >= 7) {
         clearInterval(diceTimer);
         el.innerHTML = diceMarkup(d, 'land');
         sum.textContent = sumText(d);
@@ -267,7 +267,7 @@
         return;
       }
       el.innerHTML = diceMarkup(d, 'roll', true);
-    }, 150);
+    }, 105);
   }
 
   // ---------- pedine: livello assoluto, salto casella per casella ----------
@@ -353,11 +353,28 @@
     }
     if (pendingCard && settled()) { const c = pendingCard; pendingCard = null; setTimeout(() => { if (S && S.status === 'playing') showCard(c); }, 350); }
     if (S.status === 'playing') renderSquaresCur();
-  }, 420);
+  }, 290);
 
   // ---------- annunci a tutto schermo ----------
   const annQ = [];
   let annBusy = false;
+  // effetti speciali: pioggia di monete / scossa / lampo colorato
+  function burst(cls) {
+    const c = $('#center'); if (!c) return;
+    const fx = cls === 'bad' ? 'fx-bad' : cls === 'good' ? 'fx-good' : cls === 'big' ? 'fx-big' : '';
+    c.classList.remove('shake', 'fx-bad', 'fx-good', 'fx-big'); void c.offsetWidth;
+    if (fx) c.classList.add(fx);
+    if (cls === 'bad') c.classList.add('shake');
+    if (!fx) return;
+    const set = cls === 'bad' ? ['💸', '💥', '🔥'] : cls === 'good' ? ['💶', '🪙', '✨'] : ['🎉', '✨', '⭐', '🎊'];
+    for (let i = 0; i < 16; i++) {
+      const p = document.createElement('span'); p.className = 'pt'; p.textContent = set[i % set.length];
+      const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 260;
+      p.style.cssText = `--x:50%;--y:42%;--dx:${Math.round(Math.cos(a) * d)}px;--dy:${Math.round(Math.sin(a) * d - 40)}px;--r:${Math.round(Math.random() * 540 - 270)}deg;animation-delay:${Math.round(Math.random() * 180)}ms`;
+      c.appendChild(p); setTimeout(() => p.remove(), 2100);
+    }
+  }
+  window.dvBurst = burst;
   function announce(icon, title, text, cls, amount) { annQ.push({ icon, title, text, cls, amount }); if (!annBusy) runAnn(); }
   async function runAnn() {
     annBusy = true;
@@ -370,7 +387,8 @@
       el.className = 'show ' + (a.cls || '');
       el.innerHTML = `<div class="ai">${a.icon}</div><div class="at">${a.title}</div>${a.amount ? `<div class="aamt">${a.amount}</div>` : ''}<div class="ax">${a.text || ''}</div>`;
       sfx(a.cls === 'bad' ? 'lose' : a.cls === 'good' ? 'gain' : 'event');
-      await wait(a.cls === 'big' ? 4500 : a.amount ? 4000 : 3200);
+      burst(a.cls);
+      await wait(a.cls === 'big' ? 2800 : a.amount ? 2400 : 2000);
       el.className = '';
       await wait(500);
     }
@@ -446,7 +464,7 @@
       if (!c) {
         c = document.createElement('div');
         c.dataset.id = p.id;
-        c.innerHTML = `<div class="tk"></div><div class="info"><div class="nm"></div><div class="cash"></div><div class="pips"></div></div><div class="badge"></div>`;
+        c.innerHTML = `<div class="tk"></div><div class="info"><div class="nm"></div><div class="cash"></div><div class="pips"></div><div class="goal"><i></i></div></div><div class="badge"></div>`;
         el.appendChild(c);
       }
       if (el.children[k] !== c) el.insertBefore(c, el.children[k]);
@@ -460,6 +478,8 @@
       if (!cashBox) { cashEl.innerHTML = '<span class="amt"></span><span class="xtra"></span>'; cashBox = $('.amt', cashEl); }
       if (p.cash !== null) animateCash(cashBox, p.id, p.cash); else cashBox.textContent = '€ ···';
       $('.xtra', cashEl).textContent = cards;
+      const gl = $('.goal', c), goal = S.settings.winWorth;
+      if (goal && p.worth != null && !p.bankrupt) { gl.style.display = 'block'; $('i', gl).style.width = Math.min(100, Math.round(p.worth / goal * 100)) + '%'; gl.title = 'Patrimonio ' + p.worth + ' / ' + goal; } else gl.style.display = 'none';
       const mine = Object.keys(S.props).map(Number).filter((i) => S.props[i].owner === p.id);
       $('.pips', c).innerHTML = mine.map((i) => {
         const sq = BOARD[i];
@@ -764,7 +784,7 @@
     }
     // nuovi lanci di dadi
     const justRolled = s.dice.seq !== lastDiceSeq;
-    const lag = justRolled ? 2200 : 250;
+    const lag = justRolled ? 1100 : 200;
     if (s.dice.seq !== lastDiceSeq) { lastDiceSeq = s.dice.seq; showDice(s.dice, true); const it = $('#intro'); if (it) it.classList.remove('show'); }
     // nuova carta: compare quando le pedine sono arrivate
     if (s.card && s.card.seq !== lastCardSeq) { lastCardSeq = s.card.seq; pendingCard = s.card; }
@@ -807,7 +827,7 @@
     if (t.dataset.preset) post('/api/board', { type: 'settings', preset: t.dataset.preset });
     if (t.dataset.set && S) {
       const k = t.dataset.set;
-      if (k === 'winWorth') { const o = [0, 3000, 5000, 8000]; post('/api/board', { type: 'settings', winWorth: o[(o.indexOf(S.settings.winWorth) + 1) % o.length] }); }
+      if (k === 'winWorth') { const o = [0, 3000, 4000, 5000, 8000]; post('/api/board', { type: 'settings', winWorth: o[(o.indexOf(S.settings.winWorth) + 1) % o.length] }); }
       else if (k === 'boardSize') post('/api/board', { type: 'settings', boardSize: S.settings.boardSize === 40 ? 60 : 40 });
       else if (k === 'startCash') { const opts = [1000, 1500, 2000, 3000]; post('/api/board', { type: 'settings', startCash: opts[(opts.indexOf(S.settings.startCash) + 1) % opts.length] }); }
       else if (k === 'maxRounds') { const o = [0, 20, 30, 50]; post('/api/board', { type: 'settings', maxRounds: o[(o.indexOf(S.settings.maxRounds) + 1) % o.length] }); }
@@ -878,10 +898,17 @@
 
   // ---------- collegamento al server ----------
   fetch('/api/info').then((r) => r.json()).then((i) => { info = i; if (S) render(); }).catch(() => {});
+  let es = null, lastMsg = Date.now();
   function connect() {
-    const es = new EventSource('/events?role=board');
-    es.onmessage = (ev) => { try { onState(JSON.parse(ev.data)); } catch (e) { console.error(e); } };
-    es.onerror = () => { /* il browser riprova da solo */ };
+    if (es) { try { es.close(); } catch (e) { /* */ } }
+    lastMsg = Date.now();
+    es = new EventSource('/events?role=board');
+    es.onmessage = (ev) => { lastMsg = Date.now(); try { onState(JSON.parse(ev.data)); } catch (e) { console.error(e); } };
+    es.addEventListener('ping', () => { lastMsg = Date.now(); });
+    es.onerror = () => { if (es.readyState === 2) setTimeout(connect, 1500); };
   }
+  setInterval(() => { if (Date.now() - lastMsg > 20000) connect(); }, 5000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) connect(); });
+  window.addEventListener('online', connect);
   connect();
 })();

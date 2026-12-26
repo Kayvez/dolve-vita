@@ -145,3 +145,19 @@ Dal menu del tabellone: "Salta il turno di chi sta giocando" e "Fai uscire ...".
 
 ## 4.6
 Se in due o piu la vogliono, asta tra loro (si parte dal listino, 10% a chi l'ha lasciata). Tabellone piu reattivo: attende le animazioni solo dopo un lancio di dadi.
+
+## Novità 6.0
+- Grafica completamente nuova: notte di festa con neon, caselle lucide, pedine che saltellano, dadi grandi, annunci luminosi.
+- Più veloce: dadi, movimento delle pedine e annunci durano circa la metà.
+- Connessione più solida: se il telefono o l'iPad perdono il collegamento si riconnettono da soli entro pochi secondi.
+
+## Novità 6.1
+- **Partita più corta**: il traguardo di partenza è ora **€4000** (€3000 se siete in 5 o 6). In 4 giocatrici si finisce in circa 20 giri invece di 28. Il pulsante 🏁 ora ha anche l'opzione 4000.
+- **Si vede la corsa**: i soldi sono visibili di default e sotto ogni giocatrice c'è una barra che mostra quanto manca al traguardo.
+- **Tabellone più leggibile**: scritte delle caselle più grandi; la proprietaria è un tondino nell'angolo e non copre più il nome; l'avviso "Attiva i suoni" non copre più le caselle.
+- **Ultimo giro** (più tensione): chi tocca il traguardo non vince subito; tutte le altre hanno ancora un turno per superarla. Vince chi ha il patrimonio più alto alla fine di quel giro.
+- **Sorpasso!** Quando i soldi sono visibili, nel registro compare chi passa in testa.
+- **Con i Furbetti** i soldi e la barra del traguardo restano nascosti, come prima.
+- **Meno lag**: tolte le animazioni pesanti dello sfondo e delle luci; i font non bloccano più il caricamento se manca internet.
+- La schermata "Si comincia!" sul telefono è molto più corta (i dettagli sono nel tasto ?).
+- I test (`node rules.js` e `node simulate.js 100`) ora funzionano anche con tutti i file nella stessa cartella.

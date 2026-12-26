@@ -78,7 +78,7 @@ const PRESETS = {
   ultra: { mean: 2, meanRise: true, freeParking: true, auctions: true, speedDie: true, aces: true, events: true, cheat: false, missions: true, bounty: true, dares: true, freeBuy: true },
 };
 const FEATURES = ['speedDie', 'aces', 'events', 'missions', 'bounty', 'dares', 'cheat', 'freeParking', 'auctions', 'freeBuy']; // regole su cui si vota
-const DEFAULT_SETTINGS = { startCash: 1500, showCash: false, theme: 'italia', maxRounds: 0, autoEnd: true, boardSize: 60, winWorth: 5000, timeLimit: 0, auctionRound: 6, mean: 2, meanRise: true, ...PRESETS.ultra };
+const DEFAULT_SETTINGS = { startCash: 1500, showCash: true, theme: 'italia', maxRounds: 0, autoEnd: true, boardSize: 60, winWorth: 4000, winAuto: true, timeLimit: 0, auctionRound: 6, mean: 2, meanRise: true, ...PRESETS.ultra };
 
 function shuffle(arr, rng) {
   const a = arr.slice();
@@ -152,6 +152,8 @@ class Game {
     this.winner = null;
     this.ranking = null;
     this.turnCount = 0;
+    this.lastLap = null;     // ultimo giro: dopo il traguardo tutte le altre hanno ancora un turno
+    this.leaderId = null;
     this.decks = {
       fortuna: shuffle(CARDS.fortuna.map((_, i) => i), this.rng),
       sorpresa: shuffle(CARDS.sorpresa.map((_, i) => i), this.rng),
@@ -303,8 +305,9 @@ class Game {
     if (s.meanRise !== undefined) this.settings.meanRise = !!s.meanRise;
     if (s.winWorth !== undefined) {
       const v = Number(s.winWorth);
-      if (![0, 3000, 5000, 8000].includes(v)) fail('Traguardo non valido.');
+      if (![0, 3000, 4000, 5000, 8000].includes(v)) fail('Traguardo non valido.');
       this.settings.winWorth = v;
+      this.settings.winAuto = false;
     }
     if (s.auctionRound !== undefined) {
       const v = Number(s.auctionRound);
@@ -375,6 +378,7 @@ class Game {
     this.lastChallenge = -99;
     this.dare = null; this.bountyId = null; this.winners = [];
     const np = this.players.length;
+    if (this.settings.winAuto && np >= 5 && this.settings.winWorth === 4000) this.settings.winWorth = 3000; // in tante la partita sarebbe troppo lunga
     this.settings.teams = false; this.settings.banker = false; this.bankerId = null;
     if (this.settings.auctionRound === undefined) this.settings.auctionRound = 6;
     this.teamsOn = false;
@@ -1190,10 +1194,27 @@ class Game {
       return false;
     }
     const top = this.alive().map((p) => ({ p, w: this.netWorth(p) })).sort((a, b) => b.w - a.w)[0];
+    // sorpasso (solo se i soldi sono visibili a tutte)
+    if (top && this.settings.showCash && !this.settings.cheat && !this.settings.banker && this.alive().length > 1) {
+      if (this.leaderId && this.leaderId !== top.p.id && this.player(this.leaderId) && !this.player(this.leaderId).bankrupt) this.addLog('event', `🔥 Sorpasso! ${top.p.emoji} ${top.p.name} passa in testa (${eur(top.w)})`);
+      this.leaderId = top.p.id;
+    }
+    // ultimo giro: chi tocca il traguardo non vince subito, tutte le altre giocano ancora un turno
+    if (this.lastLap != null) {
+      this.lastLap--;
+      if (this.lastLap <= 0) {
+        this.addLog('win', `🏁 Ultimo giro finito: vince chi ha il patrimonio più alto (${top.p.emoji} ${top.p.name}, ${eur(top.w)})!`);
+        this.finish(top.p);
+        return true;
+      }
+      return false;
+    }
     if (top && top.w >= goal) {
-      this.addLog('win', `💰 ${top.p.emoji} ${top.p.name} arriva a ${eur(top.w)} tra soldi e proprietà: la partita finisce!`);
-      this.finish(top.p);
-      return true;
+      const others = this.alive().length - 1;
+      if (others <= 0) { this.finish(top.p); return true; }
+      this.lastLap = others;
+      this.addLog('win', `💰 ${top.p.emoji} ${top.p.name} arriva a ${eur(top.w)}! ULTIMO GIRO: tutte le altre hanno ancora un turno per superarla`);
+      this.notify('🏁', 'ULTIMO GIRO!', `${top.p.emoji} ${top.p.name} ha raggiunto il traguardo. Ora tutte le altre hanno un ultimo turno: vince chi ha il patrimonio più alto!`, 'good', null);
     }
     return false;
   }
@@ -1973,7 +1994,7 @@ class Game {
       inJail: p.inJail, jailCards: p.jailCards.length, bankrupt: p.bankrupt,
       connected: connected ? connected.has(p.id) : true,
       cash: showCash(p) ? p.cash : null,
-      worth: this.status === 'ended' ? this.netWorth(p) : null,
+      worth: (this.status === 'ended' || showCash(p)) ? this.netWorth(p) : null,
       shield: p.shield, x2: p.x2, skip: p.skip, aceCount: p.aces.length,
       team: this.teamsOn ? p.team : null, missionsDone: p.missionsDone || 0,
     }));

@@ -66,22 +66,31 @@
     draft = null; joinBuilt = false; lastJson = '';
     connect();
   }
+  let lastMsg = Date.now();
   function connect() {
-    if (es) es.close();
+    if (es) { try { es.close(); } catch (e) { /* */ } }
+    lastMsg = Date.now();
     es = new EventSource('/events' + (token ? '?token=' + encodeURIComponent(token) : ''));
     es.onmessage = (ev) => {
+      lastMsg = Date.now();
       if (ev.data === lastJson) return;
       lastJson = ev.data;
       try { onState(JSON.parse(ev.data)); } catch (e) { console.error(e); }
     };
+    es.addEventListener('ping', () => { lastMsg = Date.now(); });
     es.onerror = async () => {
       if (token) {
         const r = await post('/api/act', { token, type: 'noop' });
         if (/Sessione scaduta/.test(r.error || '')) { logout(); return; }
       }
-      if (es.readyState === 2) setTimeout(connect, 2000);
+      if (es.readyState === 2) setTimeout(connect, 1500);
     };
   }
+  // se per 20 secondi non arriva nulla (telefono in standby, rete che cade) ci si ricollega da soli
+  setInterval(() => { if (Date.now() - lastMsg > 20000) { lastJson = ''; connect(); } }, 5000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { lastJson = ''; connect(); } });
+  window.addEventListener('online', () => { lastJson = ''; connect(); });
+  window.addEventListener('pageshow', () => { lastJson = ''; connect(); });
 
   // ---------- utilità di stato ----------
   const P = (id) => S.players.find((p) => p.id === id);
@@ -242,7 +251,7 @@
     const rolled = lastDiceSeq !== null && S.dice.seq !== lastDiceSeq;
     lastDiceSeq = S.dice.seq;
     if (first) { lastNoticeSeq = S.notice ? S.notice.seq : 0; lastCardSeq = S.card ? S.card.seq : 0; lastEventSeq = S.event ? S.event.seq : 0; return; }
-    const lag = rolled ? 1200 : 150; // dopo un lancio aspetta che il tabellone abbia mostrato la mossa
+    const lag = rolled ? 650 : 120; // dopo un lancio aspetta che il tabellone abbia mostrato la mossa
     const items = [];
     // evento di città
     if (S.event && S.event.seq !== lastEventSeq) { lastEventSeq = S.event.seq; const e = S.event; items.push(() => banner(e.icon, e.title, e.text, 'big')); }
@@ -673,7 +682,7 @@ if (S.status === 'playing') { const H = D.HEAT[S.heat || 2]; html = `<div class=
   }
   function modalHTML() {
     if (modal === 'intro') {
-      return `<div class="modal"><div class="mbox"><h2>🎉 Si comincia!</h2><p class="muted">Queste sono le regole di stasera:</p>${activeRulesHTML(true)}
+      return `<div class="modal"><div class="mbox"><h2>🎉 Si comincia!</h2><p class="muted">${S.settings.winWorth ? 'Vince chi arriva a ' + eur(S.settings.winWorth) + ' tra soldi e proprietà (poi le altre hanno un ultimo turno). ' : ''}Regole di stasera in breve, i dettagli sono nel tasto ? in alto:</p>${activeRulesHTML(false)}
         <button class="btn green" data-act="closeModal">Ho capito, si gioca!</button></div></div>`;
     }
     if (modal === 'help') {
@@ -785,7 +794,7 @@ if (S.status === 'playing') { const H = D.HEAT[S.heat || 2]; html = `<div class=
       case 'dareNo': await act({ type: 'dareAnswer', done: false }); return;
       case 'set': {
         const st = S.settings;
-        if (d.k === 'winWorth') { const o = [0, 3000, 5000, 8000]; await act({ type: 'settings', winWorth: o[(o.indexOf(st.winWorth) + 1) % o.length] }); }
+        if (d.k === 'winWorth') { const o = [0, 3000, 4000, 5000, 8000]; await act({ type: 'settings', winWorth: o[(o.indexOf(st.winWorth) + 1) % o.length] }); }
         else if (d.k === 'boardSize') await act({ type: 'settings', boardSize: st.boardSize === 40 ? 60 : 40 });
         else if (d.k === 'startCash') { const o = [1000, 1500, 2000, 3000]; await act({ type: 'settings', startCash: o[(o.indexOf(st.startCash) + 1) % o.length] }); }
         else if (d.k === 'maxRounds') { const o = [0, 20, 30, 50]; await act({ type: 'settings', maxRounds: o[(o.indexOf(st.maxRounds) + 1) % o.length] }); }

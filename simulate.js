@@ -1,9 +1,10 @@
 'use strict';
+const _req = (a, b) => { try { return require(a); } catch (e) { return require(b); } };
 // Simula partite complete con giocatori casuali per cercare bug, blocchi e stati impossibili.
 // Uso: node test/simulate.js [numero_partite]
-const { Game } = require('../game');
-const { CARDS } = require('../public/shared/data.js');
-const { TOKENS } = require('../public/shared/data.js');
+const { Game } = _req('../game','./game');
+const { CARDS } = _req('../public/shared/data.js','./data.js');
+const { TOKENS } = _req('../public/shared/data.js','./data.js');
 
 function mulberry32(a) {
   return function () {
